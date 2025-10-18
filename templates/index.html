@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pi计算器 - 高精度圆周率计算</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #4a5568;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: #718096;
+            font-size: 1.1em;
+        }
+
+        .input-section {
+            background: #f7fafc;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 15px;
+            align-items: end;
+            flex-wrap: wrap;
+        }
+
+        .input-field {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 120px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #cbd5e0;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .progress-section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 15px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .progress-status {
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        .progress-percentage {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 1.1em;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 12px;
+            background: #e2e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 6px;
+            transition: width 0.3s ease;
+            position: relative;
+            width: 0%;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .result-section {
+            background: #f7fafc;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .result-title {
+            font-size: 1.2em;
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 15px;
+        }
+
+        .result-text {
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            word-break: break-all;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .result-empty {
+            text-align: center;
+            color: #a0aec0;
+            font-style: italic;
+            padding: 40px;
+        }
+
+        .status-section {
+            background: #e6fffa;
+            border: 1px solid #81e6d9;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .status-section.error {
+            background: #fed7d7;
+            border-color: #fc8181;
+        }
+
+        .status-section.success {
+            background: #d4edda;
+            border-color: #c3e6cb;
+        }
+
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 1000;
+        }
+
+        .connected {
+            background: #48bb78;
+            color: white;
+        }
+
+        .disconnected {
+            background: #f56565;
+            color: white;
+        }
+
+        .stats-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #718096;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                padding: 20px;
+            }
+            
+            .input-group {
+                flex-direction: column;
+            }
+            
+            .input-field {
+                min-width: auto;
+            }
+            
+            .button-group {
+                justify-content: center;
+            }
+            
+            .progress-info {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="connection-status" id="connectionStatus">
+        连接中...
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>π 高精度计算器</h1>
+            <p>使用高精度算法计算圆周率到任意小数位数</p>
+        </div>
+
+        <div class="input-section">
+            <div class="input-group">
+                <div class="input-field">
+                    <label for="precision">计算精度（小数位数）</label>
+                    <input type="number" id="precision" min="1" max="100000" value="100" placeholder="输入要计算的小数位数">
+                </div>
+                <div class="button-group">
+                    <button class="btn btn-primary" id="startBtn">开始计算</button>
+                    <button class="btn btn-secondary" id="stopBtn" disabled>停止计算</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-section">
+            <div class="stat-card">
+                <div class="stat-value" id="currentPrecision">-</div>
+                <div class="stat-label">当前精度</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="calculationTime">-</div>
+                <div class="stat-label">计算时间</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="calculationSpeed">-</div>
+                <div class="stat-label">计算速度</div>
+            </div>
+        </div>
+
+        <div class="progress-section" id="progressSection" style="display: none;">
+            <div class="progress-info">
+                <div class="progress-status" id="progressStatus">准备就绪</div>
+                <div class="progress-percentage" id="progressPercentage">0%</div>
+            </div>
+            <div class="progress-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+        </div>
+
+        <div class="status-section" id="statusSection" style="display: none;">
+            <div id="statusMessage"></div>
+        </div>
+
+        <div class="result-section">
+            <div class="result-title">计算结果</div>
+            <div class="result-text" id="resultText">
+                <div class="result-empty">点击"开始计算"来计算Pi的值</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Socket.IO连接
+        const socket = io();
+        
+        // DOM元素
+        const precisionInput = document.getElementById('precision');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const progressSection = document.getElementById('progressSection');
+        const progressStatus = document.getElementById('progressStatus');
+        const progressPercentage = document.getElementById('progressPercentage');
+        const progressBar = document.getElementById('progressBar');
+        const statusSection = document.getElementById('statusSection');
+        const statusMessage = document.getElementById('statusMessage');
+        const resultText = document.getElementById('resultText');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const currentPrecision = document.getElementById('currentPrecision');
+        const calculationTime = document.getElementById('calculationTime');
+        const calculationSpeed = document.getElementById('calculationSpeed');
+        
+        // 状态变量
+        let isCalculating = false;
+        let startTime = null;
+        let updateInterval = null;
+        
+        // Socket.IO事件处理
+        socket.on('connect', function() {
+            connectionStatus.textContent = '已连接';
+            connectionStatus.className = 'connection-status connected';
+        });
+        
+        socket.on('disconnect', function() {
+            connectionStatus.textContent = '连接断开';
+            connectionStatus.className = 'connection-status disconnected';
+        });
+        
+        socket.on('connected', function(data) {
+            showStatus(data.message, 'success');
+        });
+        
+        socket.on('calculation_started', function(data) {
+            isCalculating = true;
+            startTime = Date.now();
+            updateButtons();
+            showProgress();
+            currentPrecision.textContent = data.precision;
+            showStatus(`开始计算Pi到${data.precision}位小数...`, 'info');
+            resultText.innerHTML = '<div style="text-align: center; color: #718096;">计算中，请稍候...</div>';
+            
+            // 开始更新计算时间
+            updateInterval = setInterval(updateCalculationTime, 100);
+        });
+        
+        socket.on('progress_update', function(data) {
+            updateProgress(data.progress);
+            updateCalculationSpeed(data.precision, data.progress);
+        });
+        
+        socket.on('calculation_complete', function(data) {
+            isCalculating = false;
+            updateButtons();
+            updateProgress(100);
+            showStatus(data.status, 'success');
+            resultText.textContent = data.result;
+            clearInterval(updateInterval);
+            updateCalculationTime();
+            
+            // 高亮显示小数点后的数字
+            highlightResult(data.result);
+        });
+        
+        socket.on('calculation_error', function(data) {
+            isCalculating = false;
+            updateButtons();
+            hideProgress();
+            showStatus(data.error, 'error');
+            clearInterval(updateInterval);
+        });
+        
+        socket.on('calculation_stopped', function(data) {
+            isCalculating = false;
+            updateButtons();
+            hideProgress();
+            showStatus(data.message, 'info');
+            clearInterval(updateInterval);
+        });
+        
+        socket.on('error', function(data) {
+            showStatus(data.message, 'error');
+        });
+        
+        // 按钮事件处理
+        startBtn.addEventListener('click', function() {
+            const precision = parseInt(precisionInput.value);
+            
+            if (isNaN(precision) || precision <= 0) {
+                showStatus('请输入有效的精度值（大于0的整数）', 'error');
+                return;
+            }
+            
+            if (precision > 100000) {
+                showStatus('精度值过大，请输入1-100000之间的数字', 'error');
+                return;
+            }
+            
+            socket.emit('start_calculation', { precision: precision });
+        });
+        
+        stopBtn.addEventListener('click', function() {
+            socket.emit('stop_calculation');
+        });
+        
+        // 工具函数
+        function updateButtons() {
+            startBtn.disabled = isCalculating;
+            stopBtn.disabled = !isCalculating;
+        }
+        
+        function showProgress() {
+            progressSection.style.display = 'block';
+            updateProgress(0);
+        }
+        
+        function hideProgress() {
+            progressSection.style.display = 'none';
+        }
+        
+        function updateProgress(progress) {
+            const percentage = Math.min(100, Math.max(0, progress));
+            progressBar.style.width = percentage + '%';
+            progressPercentage.textContent = percentage.toFixed(1) + '%';
+            
+            if (percentage < 100) {
+                progressStatus.textContent = '计算中...';
+            } else {
+                progressStatus.textContent = '计算完成';
+            }
+        }
+        
+        function showStatus(message, type = 'info') {
+            statusMessage.textContent = message;
+            statusSection.className = `status-section ${type}`;
+            statusSection.style.display = 'block';
+            
+            // 3秒后自动隐藏状态消息
+            setTimeout(function() {
+                statusSection.style.display = 'none';
+            }, 3000);
+        }
+        
+        function updateCalculationTime() {
+            if (startTime) {
+                const elapsed = (Date.now() - startTime) / 1000;
+                calculationTime.textContent = elapsed.toFixed(1) + 's';
+            }
+        }
+        
+        function updateCalculationSpeed(precision, progress) {
+            if (startTime && progress > 0) {
+                const elapsed = (Date.now() - startTime) / 1000;
+                const digitsCalculated = Math.floor((precision * progress) / 100);
+                const speed = digitsCalculated / elapsed;
+                calculationSpeed.textContent = speed.toFixed(0) + ' 位/秒';
+            }
+        }
+        
+        function highlightResult(result) {
+            if (result.includes('.')) {
+                const parts = result.split('.');
+                const integerPart = parts[0];
+                const decimalPart = parts[1];
+                
+                resultText.innerHTML = `
+                    <span style="color: #2d3748; font-weight: bold; font-size: 18px;">${integerPart}</span><span style="color: #667eea; font-weight: bold; font-size: 18px;">.</span><span style="color: #4a5568;">${decimalPart}</span>
+                `;
+            } else {
+                resultText.textContent = result;
+            }
+        }
+        
+        // 键盘快捷键
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !isCalculating) {
+                startBtn.click();
+            } else if (e.key === 'Escape' && isCalculating) {
+                stopBtn.click();
+            }
+        });
+        
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateButtons();
+        });
+    </script>
+</body>
+</html>

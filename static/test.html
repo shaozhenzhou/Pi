@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Socket.IO Advanced Test</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .log { background: #f0f0f0; padding: 10px; margin: 10px 0; height: 200px; overflow-y: auto; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .connected { background: #d4edda; color: #155724; }
+        .disconnected { background: #f8d7da; color: #721c24; }
+        button { padding: 10px 20px; margin: 5px; font-size: 16px; }
+    </style>
+</head>
+<body>
+    <h1>Socket.IO 高级调试测试</h1>
+    
+    <div id="status" class="status">连接中...</div>
+    
+    <div>
+        <button id="connectBtn">重新连接</button>
+        <button id="testBtn">测试计算 (10位)</button>
+        <button id="test20Btn">测试计算 (20位)</button>
+        <button id="clearLogBtn">清空日志</button>
+    </div>
+    
+    <h3>事件日志:</h3>
+    <div id="log" class="log"></div>
+    
+    <script>
+        const status = document.getElementById('status');
+        const log = document.getElementById('log');
+        const connectBtn = document.getElementById('connectBtn');
+        const testBtn = document.getElementById('testBtn');
+        const test20Btn = document.getElementById('test20Btn');
+        const clearLogBtn = document.getElementById('clearLogBtn');
+        
+        let socket;
+        
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.style.color = type === 'error' ? 'red' : (type === 'success' ? 'green' : 'black');
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            log.appendChild(logEntry);
+            log.scrollTop = log.scrollHeight;
+            console.log(message);
+        }
+        
+        function connectSocket() {
+            addLog('正在初始化Socket.IO连接...');
+            
+            socket = io({
+                transports: ['websocket', 'polling'],
+                upgrade: true,
+                rememberUpgrade: false
+            });
+            
+            socket.on('connect', function() {
+                addLog('Socket.IO 连接成功！', 'success');
+                status.textContent = '已连接';
+                status.className = 'status connected';
+            });
+            
+            socket.on('disconnect', function(reason) {
+                addLog(`Socket.IO 连接断开: ${reason}`, 'error');
+                status.textContent = '连接断开';
+                status.className = 'status disconnected';
+            });
+            
+            socket.on('connect_error', function(error) {
+                addLog(`连接错误: ${error.message}`, 'error');
+            });
+            
+            socket.on('connected', function(data) {
+                addLog(`服务器响应: ${data.message}`, 'success');
+            });
+            
+            socket.on('calculation_started', function(data) {
+                addLog(`计算开始: 精度${data.precision}位`, 'success');
+            });
+            
+            socket.on('progress_update', function(data) {
+                addLog(`计算进度: ${data.progress.toFixed(1)}%`);
+            });
+            
+            socket.on('calculation_complete', function(data) {
+                addLog(`计算完成! 结果: ${data.result.substring(0, 50)}...`, 'success');
+            });
+            
+            socket.on('calculation_error', function(data) {
+                addLog(`计算错误: ${data.error}`, 'error');
+            });
+            
+            socket.on('error', function(data) {
+                addLog(`服务器错误: ${data.message}`, 'error');
+            });
+        }
+        
+        // 初始连接
+        connectSocket();
+        
+        // 按钮事件
+        connectBtn.addEventListener('click', function() {
+            if (socket) {
+                socket.disconnect();
+            }
+            connectSocket();
+        });
+        
+        testBtn.addEventListener('click', function() {
+            if (!socket || !socket.connected) {
+                addLog('Socket.IO 未连接！', 'error');
+                return;
+            }
+            addLog('发送计算请求: 精度10位');
+            socket.emit('start_calculation', { precision: 10 });
+        });
+        
+        test20Btn.addEventListener('click', function() {
+            if (!socket || !socket.connected) {
+                addLog('Socket.IO 未连接！', 'error');
+                return;
+            }
+            addLog('发送计算请求: 精度20位');
+            socket.emit('start_calculation', { precision: 20 });
+        });
+        
+        clearLogBtn.addEventListener('click', function() {
+            log.innerHTML = '';
+        });
+    </script>
+</body>
+</html>
